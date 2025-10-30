@@ -1,0 +1,1202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Elemental Runner</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom styles for the game elements */
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&display=swap');
+
+        body {
+            font-family: 'Orbitron', sans-serif;
+            background-color: #0d1117; /* Dark background */
+            color: #e4e6eb;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        /* Canvas styling to ensure it looks good and is centered */
+        #gameCanvas {
+            border: 4px solid #333;
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
+            background: linear-gradient(to bottom, #161b22, #0d1117);
+            border-radius: 12px;
+            touch-action: none; /* Prevents default mobile touch behavior */
+        }
+
+        .game-container {
+            max-width: 900px;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        /* Button styling */
+        .game-button {
+            padding: 12px 24px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            border-radius: 8px;
+            transition: all 0.2s ease-in-out;
+            cursor: pointer;
+            text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.5);
+            line-height: 1;
+        }
+
+        .game-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 15px rgba(0, 0, 0, 0.3);
+        }
+
+        .fire-button {
+            background-image: linear-gradient(to top right, #ff4e00, #ff8c00);
+            border: 2px solid #ff4e00;
+            color: white;
+        }
+        .water-button {
+            background-image: linear-gradient(to top right, #007bff, #00c7e5);
+            border: 2px solid #007bff;
+            color: white;
+        }
+        .neutral-button {
+            background-color: #4a5568;
+            border: 2px solid #4a5568;
+            color: white;
+        }
+        .neutral-button:hover {
+            background-color: #636b77;
+        }
+        .upgrade-button {
+            background-color: #EAB308;
+            color: #333;
+        }
+        .upgrade-button:hover:not(:disabled) {
+            background-color: #FACC15;
+        }
+        .upgrade-button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        /* Character Select Card Styling */
+        .character-card {
+            transition: transform 0.3s ease;
+            cursor: pointer;
+            border: 4px solid transparent;
+        }
+        .character-card:hover {
+            transform: scale(1.05);
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.5);
+        }
+        .character-card.fire { border-color: #ff4e00; }
+        .character-card.water { border-color: #007bff; }
+
+        /* Mobile Controls Styling */
+        #controls {
+            z-index: 10;
+        }
+        #controls button {
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.2);
+            width: 120px;
+        }
+        
+        .powerup-indicator {
+            padding: 4px 8px;
+            border-radius: 6px;
+            font-size: 0.9rem;
+            font-weight: bold;
+            margin-left: 8px;
+            animation: pulse 1s infinite alternate;
+        }
+        .powerup-indicator.speed { background-color: #F59E0B; color: black; }
+        .powerup-indicator.jump { background-color: #10B981; color: black; }
+        .powerup-indicator.double_points { background-color: #8B5CF6; color: white; }
+
+        @keyframes pulse {
+            0% { transform: scale(1); opacity: 0.8; }
+            100% { transform: scale(1.05); opacity: 1; }
+        }
+
+    </style>
+</head>
+<body>
+
+<div class="game-container">
+    <h1 class="text-4xl font-bold mb-8 text-center text-red-500/80 tracking-widest">ELEMENTAL RUNNER</h1>
+
+    <!-- Game Canvas -->
+    <canvas id="gameCanvas" width="800" height="400" class="mb-4 hidden"></canvas>
+
+    <!-- UI/Selection Screen -->
+    <div id="gameScreen" class="w-full">
+        <!-- Character Selection Screen -->
+        <div id="selectionScreen" class="p-8 bg-gray-800 rounded-xl shadow-2xl text-center">
+            <h2 class="text-3xl font-bold mb-6">Choose Your Element</h2>
+            <p class="text-gray-400 mb-8">Jump (**Space/Up/W**), Duck/Dive (**Hold Down/S**). Avoid hazards above and **below** ground!</p>
+
+            <div class="flex flex-col md:flex-row justify-center space-y-6 md:space-y-0 md:space-x-8">
+                <!-- Fire Character Card -->
+                <div id="selectFire" class="character-card fire p-6 bg-gray-900 rounded-lg max-w-sm">
+                    <div class="text-5xl mb-4">🔥</div>
+                    <h3 class="text-2xl font-bold text-red-500">Ignis (Fire)</h3>
+                    <p class="text-sm text-gray-400 mt-2">Heals on **Lava** (Red), takes damage from **Ice** (Blue).</p>
+                    <button class="game-button fire-button w-full mt-4" data-type="fire">Select Fire</button>
+                </div>
+
+                <!-- Water Character Card -->
+                <div id="selectWater" class="character-card water p-6 bg-gray-900 rounded-lg max-w-sm">
+                    <div class="text-5xl mb-4">💧</div>
+                    <h3 class="text-2xl font-bold text-blue-400">Aqua (Water)</h3>
+                    <p class="text-sm text-gray-400 mt-2">Heals on **Ice** (Blue), takes damage from **Lava** (Red).</p>
+                    <button class="game-button water-button w-full mt-4" data-type="water">Select Water</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Game Active UI (Hidden initially) -->
+        <div id="gameUI" class="hidden w-full max-w-4xl mx-auto mt-4 p-4 bg-gray-800 rounded-xl shadow-2xl text-center">
+            
+            <div id="powerupIndicators" class="mb-4 text-center">
+                <!-- Power-up indicators will be dynamically inserted here -->
+            </div>
+
+            <div class="flex flex-col md:flex-row justify-between items-center text-lg font-bold">
+                
+                <p class="text-yellow-400 flex items-center mb-4 md:mb-0">
+                    <span class="mr-2 text-2xl">💰</span>
+                    Coins: <span id="coinDisplay" class="ml-1 text-white">0</span>
+                    <span id="upgradeLevelDisplay" class="ml-3 text-sm text-gray-400 font-normal">[Duration Lvl 0]</span>
+                </p>
+
+                <button id="upgradeButton" class="game-button upgrade-button text-sm mb-4 md:mb-0">
+                    UPGRADE DURATION (100 💰)
+                </button>
+
+                <div class="flex items-center space-x-2">
+                    <button id="prevTrailButton" class="text-2xl hover:text-red-400">&larr;</button>
+                    <p class="text-gray-400 whitespace-nowrap">
+                        Trail: <span id="trailDisplay" class="text-white"></span>
+                    </p>
+                    <button id="nextTrailButton" class="text-2xl hover:text-red-400">&rarr;</button>
+                </div>
+            </div>
+            <p id="trailUnlockMessage" class="mt-2 text-sm text-green-400 hidden">New Trail Unlocked!</p>
+        </div>
+
+
+        <!-- Game Over Screen (Hidden initially) -->
+        <div id="gameOverScreen" class="hidden p-8 bg-gray-800 rounded-xl shadow-2xl text-center mt-4">
+            <h2 class="text-4xl font-bold text-red-500 mb-4">GAME OVER</h2>
+            <p class="text-xl mb-4">Distance: <span id="finalScore" class="font-extrabold text-white">0</span></p>
+            <p class="text-xl mb-4 text-yellow-400">Coins Earned: <span id="coinsEarned" class="font-extrabold text-white">0</span></p>
+            <p class="text-gray-400 mb-6" id="gameOverMessage"></p>
+            <button id="restartButton" class="game-button neutral-button">Play Again</button>
+        </div>
+    </div>
+    
+    <!-- Virtual Controls for Mobile -->
+    <div id="controls" class="flex justify-center space-x-8 mt-4 hidden">
+        <button id="jumpButton" class="game-button neutral-button bg-green-600 hover:bg-green-700">JUMP (W)</button>
+        <button id="duckButton" class="game-button neutral-button bg-yellow-600 hover:bg-yellow-700">DUCK/DIVE (S)</button>
+    </div>
+</div>
+
+<script>
+    // --- Global Game Variables and UI Elements ---
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const selectionScreen = document.getElementById('selectionScreen');
+    const gameOverScreen = document.getElementById('gameOverScreen');
+    const gameCanvasContainer = document.getElementById('gameCanvas');
+    const gameUI = document.getElementById('gameUI');
+    const powerupIndicators = document.getElementById('powerupIndicators');
+    const finalScoreDisplay = document.getElementById('finalScore');
+    const coinsEarnedDisplay = document.getElementById('coinsEarned');
+    const coinDisplay = document.getElementById('coinDisplay');
+    const upgradeButton = document.getElementById('upgradeButton');
+    const upgradeLevelDisplay = document.getElementById('upgradeLevelDisplay');
+    const trailDisplay = document.getElementById('trailDisplay');
+    const trailUnlockMessage = document.getElementById('trailUnlockMessage');
+    const restartButton = document.getElementById('restartButton');
+    const controls = document.getElementById('controls');
+    const jumpButton = document.getElementById('jumpButton');
+    const duckButton = document.getElementById('duckButton');
+    const prevTrailButton = document.getElementById('prevTrailButton');
+    const nextTrailButton = document.getElementById('nextTrailButton');
+
+    const characterSelectButtons = document.querySelectorAll('.character-card button');
+
+    let animationFrameId;
+    let game;
+    let isGameRunning = false;
+    let duckTimer = null; // Timer for submerge mechanic
+    const SUBMERGE_TIME = 500; // Time (ms) to hold duck to go from Shallow to Deep Dive
+
+    // --- Configuration ---
+    const BASE_JUMP_VELOCITY = -12;
+    const GRAVITY = 0.6;
+    const GROUND_HEIGHT = 40;
+    const GAME_SPEED = 5; // Initial horizontal speed of obstacles
+    const SPEED_INCREASE_RATE = 0.0005; 
+    const OBSTACLE_SPAWN_INTERVAL = 1200; // ms
+    const UPGRADE_COST = 100;
+
+    // --- Trail Data (20 Trails) ---
+    const TRAIL_DATA = [
+        { name: "Starter Flame", color: "#FBBF24", unlock: 10 },
+        { name: "Cool Mist", color: "#3B82F6", unlock: 50 },
+        { name: "Electric Surge", color: "#8B5CF6", unlock: 75 },
+        { name: "Cosmic Dust", color: "#F472B6", unlock: 100 },
+        { name: "Deep Ice Shard", color: "#06B6D4", unlock: 125 },
+        { name: "Toxic Slime", color: "#10B981", unlock: 150 },
+        { name: "Magma Burst", color: "#EF4444", unlock: 175 },
+        { name: "Nebula Glow", color: "#C084FC", unlock: 200 },
+        { name: "Emerald Stream", color: "#14B8A6", unlock: 225 },
+        { name: "Shadow Step", color: "#4B5563", unlock: 250 },
+        { name: "Sun Flare", color: "#F59E0B", unlock: 275 },
+        { name: "Ocean Wave", color: "#60A5FA", unlock: 300 },
+        { name: "Crystal Prism", color: "#9CA3AF", unlock: 325 },
+        { name: "Volcanic Ash", color: "#525252", unlock: 350 },
+        { name: "Meteor Shower", color: "#FB7185", unlock: 375 },
+        { name: "Aurora Trail", color: "#A78BFA", unlock: 400 },
+        { name: "Cyber Glitch", color: "#34D399", unlock: 425 },
+        { name: "Gold Standard", color: "#FDE047", unlock: 450 },
+        { name: "Crimson Blaze", color: "#DC2626", unlock: 475 },
+        { name: "Master Elementalist", color: "#EAB308", unlock: 500 },
+    ];
+
+
+    // --- Game Classes ---
+
+    class Character {
+        constructor(type) {
+            this.type = type; // 'fire' or 'water'
+            this.originalWidth = 30;
+            this.originalHeight = 30;
+            this.duckHeight = 15;
+            
+            this.width = this.originalWidth;
+            this.height = this.originalHeight;
+            this.x = 50;
+            this.y = canvas.height - GROUND_HEIGHT - this.height;
+            this.vy = 0;
+            this.isOnGround = true;
+            this.isDucking = false;
+            this.isRidingRamp = false;
+            
+            // New state for multi-layer underground
+            this.submergeState = 0; // 0: Surface, 1: Shallow, 2: Deep
+            this.undergroundHeight = 20; // Height when submerged
+            this.shallowY = canvas.height - GROUND_HEIGHT + 5; // Y pos for Shallow dive (center of 0-15px layer)
+            this.deepY = canvas.height - GROUND_HEIGHT + 25;  // Y pos for Deep dive (center of 15-40px layer)
+
+            this.health = 100;
+            this.maxHealth = 100;
+            this.trailHistory = [];
+            this.jumpVelocity = BASE_JUMP_VELOCITY; // Dynamic jump velocity
+
+            if (type === 'fire') {
+                this.color = '#ff4e00'; 
+                this.boostColor = '#ff8c00';
+            } else {
+                this.color = '#007bff'; 
+                this.boostColor = '#00c7e5';
+            }
+        }
+
+        draw(ctx) {
+            // Draw Trail (Particle History)
+            if (game && TRAIL_DATA[game.activeTrailIndex] && this.submergeState !== 0) {
+                const trailColor = TRAIL_DATA[game.activeTrailIndex].color;
+                this.trailHistory.forEach((pos, i) => {
+                    const opacity = (i / this.trailHistory.length);
+                    ctx.fillStyle = trailColor + Math.floor(opacity * 255).toString(16).padStart(2, '0'); 
+                    ctx.beginPath();
+                    ctx.arc(pos.x, pos.y, 2 + i / 5, 0, Math.PI * 2); 
+                    ctx.fill();
+                });
+            }
+
+            // Draw Character
+            ctx.fillStyle = this.color;
+            
+            // Submerged: Draw a smaller, more circle-like shape (always visible)
+            if (this.submergeState > 0) {
+                ctx.save();
+                ctx.globalAlpha = 0.8; // Translucent underwater effect
+                ctx.beginPath();
+                ctx.arc(this.x + this.width / 2, this.y + this.height / 2, this.width / 2, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            } else {
+                // Surface: Draw a rounded rectangle
+                ctx.beginPath();
+                ctx.roundRect(this.x, this.y, this.width, this.height, 5);
+                ctx.fill();
+            }
+
+            // Draw element icon
+            ctx.font = '20px Arial';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = this.submergeState > 0 ? 'black' : 'white'; // Icon darker when submerged
+            ctx.fillText(this.type === 'fire' ? '🔥' : '💧', this.x + this.width / 2, this.y + this.height / 2);
+        }
+
+        update() {
+            // Apply jump boost velocity if powerup is active
+            this.jumpVelocity = game.activePowerups.jump.active ? BASE_JUMP_VELOCITY * 1.5 : BASE_JUMP_VELOCITY;
+
+            if (this.submergeState === 1) { // Shallow dive
+                this.height = this.undergroundHeight;
+                this.y = this.shallowY - this.height / 2;
+                this.vy = 0;
+                this.isOnGround = false;
+                this.isRidingRamp = false;
+            } else if (this.submergeState === 2) { // Deep dive
+                this.height = this.undergroundHeight;
+                this.y = this.deepY - this.height / 2;
+                this.vy = 0;
+                this.isOnGround = false;
+                this.isRidingRamp = false;
+            } else {
+                const groundY = canvas.height - GROUND_HEIGHT - this.height;
+                if (!this.isRidingRamp && this.y < groundY && this.isOnGround) {
+                    this.isOnGround = false;
+                }
+
+                if (!this.isOnGround && !this.isRidingRamp) {
+                    this.vy += GRAVITY;
+                    this.y += this.vy;
+                }
+
+                if (this.y >= groundY) {
+                    this.y = groundY;
+                    this.vy = 0;
+                    this.isOnGround = true;
+                    if (!this.isDucking) {
+                        this.standUp();
+                    }
+                }
+            }
+
+
+            // Passive health drain
+            this.health -= 0.05;
+            this.health = Math.min(this.maxHealth, Math.max(0, this.health));
+
+            // Trail update (history for drawing)
+            this.trailHistory.push({ x: this.x + this.width / 2, y: this.y + this.height / 2 });
+            if (this.trailHistory.length > 15) { 
+                this.trailHistory.shift();
+            }
+
+            if (this.health <= 0) {
+                game.endGame();
+            }
+        }
+
+        jump() {
+            if (this.submergeState > 0) return; // Cannot jump while diving
+            if (this.isOnGround) {
+                this.vy = this.jumpVelocity;
+                this.isOnGround = false;
+                this.standUp(); 
+                this.isRidingRamp = false; 
+            }
+        }
+
+        duck() {
+            if (this.submergeState > 0) return;
+            if (this.isOnGround && !this.isDucking) {
+                this.isDucking = true;
+                this.height = this.duckHeight;
+                this.y = canvas.height - GROUND_HEIGHT - this.height;
+            }
+        }
+        
+        standUp() {
+            this.isDucking = false;
+            this.height = this.originalHeight;
+            if (this.isOnGround || this.y >= canvas.height - GROUND_HEIGHT - this.height) {
+                this.y = canvas.height - GROUND_HEIGHT - this.height;
+            }
+        }
+
+        shallowDive() {
+            if (this.submergeState === 0) {
+                this.submergeState = 1;
+                this.height = this.undergroundHeight;
+                this.y = this.shallowY - this.height / 2;
+                this.vy = 0;
+                this.isOnGround = false;
+                this.isRidingRamp = false;
+                this.isDucking = false; 
+            }
+        }
+
+        deepDive() {
+            if (this.submergeState === 1) {
+                this.submergeState = 2;
+                this.y = this.deepY - this.height / 2;
+                this.vy = 0;
+            }
+        }
+
+        surface() {
+            this.submergeState = 0;
+            this.isDucking = false;
+            this.height = this.originalHeight;
+            this.y = canvas.height - GROUND_HEIGHT - this.originalHeight;
+            this.vy = 0;
+            this.isOnGround = true;
+        }
+
+        handleCollision(obstacle) {
+            let healthChange = 0;
+
+            // Damage/Boost logic
+            if (this.type === 'fire') {
+                if (obstacle.type === 'fire') { healthChange = 15; this.color = this.boostColor; } 
+                else if (obstacle.type === 'water') { healthChange = -20; this.color = '#ff0000'; }
+            } else { 
+                if (obstacle.type === 'water') { healthChange = 15; this.color = this.boostColor; } 
+                else if (obstacle.type === 'fire') { healthChange = -20; this.color = '#7d7dff'; }
+            }
+
+            this.health += healthChange;
+            this.health = Math.min(this.maxHealth, Math.max(0, this.health));
+
+            setTimeout(() => {
+                this.color = this.type === 'fire' ? '#ff4e00' : '#007bff';
+            }, 100);
+        }
+
+        checkCollision(item) {
+            // Determine the item's layer
+            const itemLayer = item.layer; 
+            const charState = this.submergeState;
+
+            // Collision Check Logic
+            if (charState === 0) { // Surface Runner (Default/Duck/Jump/Ramp)
+                // Collide with 'air', 'mid', 'low', 'ground' items. Ignore underground.
+                if (itemLayer.includes('underground')) {
+                    return false;
+                }
+            } else if (charState === 1) { // Shallow Dive (Layer 1)
+                // Collide ONLY with 'shallow_underground' items.
+                if (itemLayer !== 'shallow_underground') {
+                    return false;
+                }
+            } else if (charState === 2) { // Deep Dive (Layer 2)
+                // Collide ONLY with 'deep_underground' items.
+                if (itemLayer !== 'deep_underground') {
+                    return false;
+                }
+            }
+
+            // Standard bounding box collision check
+            return (
+                this.x < item.x + item.width &&
+                this.x + this.width > item.x &&
+                this.y < item.y + item.height &&
+                this.y + this.height > item.y
+            );
+        }
+    }
+
+    class Obstacle {
+        constructor(gameSpeed) {
+            // 60% chance for ground/air, 40% chance for underground (split between shallow/deep)
+            const isUnderground = Math.random() < 0.4;
+            let obstacleLayer;
+
+            if (isUnderground) {
+                const undergroundProb = Math.random();
+                if (undergroundProb < 0.5) {
+                    obstacleLayer = 'shallow_underground'; 
+                } else {
+                    obstacleLayer = 'deep_underground'; 
+                }
+                
+                this.width = 40;
+                this.height = 20;
+                this.obstacleShape = 'spikes';
+                
+                // Shallow layer spikes start at ground line (y=360), Deep layer spikes start below the shallow divider
+                if (obstacleLayer === 'shallow_underground') {
+                    this.y = canvas.height - GROUND_HEIGHT + 1; 
+                    this.layer = 'shallow_underground';
+                } else {
+                    this.y = canvas.height - GROUND_HEIGHT + 16; 
+                    this.layer = 'deep_underground';
+                }
+            } else {
+                const shapeProb = Math.random();
+                if (shapeProb < 0.25) this.obstacleShape = 'low';
+                else if (shapeProb < 0.5) this.obstacleShape = 'mid';
+                else if (shapeProb < 0.75) this.obstacleShape = 'air';
+                else this.obstacleShape = 'ramp';
+                
+                if (this.obstacleShape === 'air') {
+                    this.width = 40; this.height = 15; this.y = canvas.height - GROUND_HEIGHT - 60; 
+                } else if (this.obstacleShape === 'mid') {
+                    this.width = 30; this.height = 60; this.y = canvas.height - GROUND_HEIGHT - this.height;
+                } else if (this.obstacleShape === 'low') {
+                    this.width = 25 + Math.random() * 15; this.height = 30; this.y = canvas.height - GROUND_HEIGHT - this.height;
+                } else { // 'ramp'
+                    this.width = 100 + Math.random() * 50; this.height = 50;
+                }
+                
+                this.layer = this.obstacleShape === 'ramp' ? 'ground' : 'air';
+            }
+            
+            this.type = Math.random() < 0.5 ? 'fire' : 'water'; // Element type
+            this.x = canvas.width;
+            this.vx = -gameSpeed;
+            this.isScored = false;
+
+            if (this.type === 'fire') {
+                this.color = '#cc0000'; // Lava Red
+            } else {
+                this.color = '#00cccc'; // Ice/Water Cyan
+            }
+        }
+
+        draw(ctx) {
+            ctx.fillStyle = this.color;
+            ctx.beginPath();
+
+            if (this.obstacleShape === 'ramp') {
+                ctx.moveTo(this.x, canvas.height - GROUND_HEIGHT);
+                ctx.lineTo(this.x + this.width, canvas.height - GROUND_HEIGHT - this.height);
+                ctx.lineTo(this.x + this.width, canvas.height - GROUND_HEIGHT);
+                ctx.closePath();
+                ctx.fill();
+            } else if (this.obstacleShape === 'spikes') {
+                // Draw Spikes
+                ctx.moveTo(this.x, this.y);
+                ctx.lineTo(this.x + this.width / 2, this.y + this.height);
+                ctx.lineTo(this.x + this.width, this.y);
+                ctx.closePath();
+                ctx.fill();
+            } else {
+                ctx.fillRect(this.x, this.y, this.width, this.height);
+            }
+            
+            // Draw a hazard indicator for non-ramp objects
+            if (this.obstacleShape !== 'ramp') {
+                ctx.font = '16px "Orbitron"';
+                ctx.textAlign = 'center';
+                ctx.fillStyle = 'white';
+                
+                const symbol = this.layer.includes('underground') ? '⛏️' : (this.obstacleShape === 'air' ? '⚡' : (this.type === 'fire' ? '▲' : '▼'));
+                
+                let indicatorY;
+                if (this.layer === 'deep_underground') {
+                    indicatorY = this.y - 10;
+                } else if (this.layer === 'shallow_underground') {
+                    indicatorY = canvas.height - GROUND_HEIGHT - 5;
+                } else {
+                    indicatorY = this.y + this.height - 2;
+                }
+                
+                ctx.fillText(symbol, this.x + this.width / 2, indicatorY);
+            }
+        }
+
+        update(gameSpeed) {
+            this.vx = -gameSpeed;
+            this.x += this.vx;
+        }
+    }
+    
+    class Bonus {
+        constructor(gameSpeed) {
+            const isHealth = Math.random() < 0.5; // 50% Health, 50% Powerup
+            this.isHealth = isHealth;
+
+            // 33% Air, 33% Shallow Underground, 33% Deep Underground
+            const layerProb = Math.random();
+            if (layerProb < 0.33) this.layer = 'air';
+            else if (layerProb < 0.66) this.layer = 'shallow_underground';
+            else this.layer = 'deep_underground';
+
+            if (this.isHealth) {
+                this.type = 'health';
+                this.color = '#34D399';
+                this.text = '❤️';
+            } else {
+                this.type = ['speed', 'jump', 'double_points'][Math.floor(Math.random() * 3)];
+                if (this.type === 'speed') { this.color = 'yellow'; this.text = '⚡'; }
+                else if (this.type === 'jump') { this.color = 'lime'; this.text = '⬆️'; }
+                else { this.color = 'purple'; this.text = '✖️2'; }
+            }
+            
+            this.width = 20;
+            this.height = 20;
+            this.x = canvas.width;
+            this.vx = -gameSpeed;
+
+            if (this.layer === 'air') {
+                this.y = canvas.height - GROUND_HEIGHT - 70 - Math.random() * 50;
+            } else if (this.layer === 'shallow_underground') {
+                this.y = canvas.height - GROUND_HEIGHT + 5; 
+            } else if (this.layer === 'deep_underground') {
+                this.y = canvas.height - GROUND_HEIGHT + 25; 
+            } else { 
+                this.y = canvas.height - GROUND_HEIGHT - this.height;
+                this.layer = 'ground';
+            }
+        }
+
+        draw(ctx) {
+            ctx.fillStyle = this.color;
+            ctx.fillRect(this.x, this.y, this.width, this.height);
+            
+            ctx.font = '14px Arial';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = this.type === 'speed' || this.type === 'jump' ? 'black' : 'white';
+            ctx.fillText(this.text, this.x + this.width / 2, this.y + this.height / 2);
+        }
+
+        update(gameSpeed) {
+            this.vx = -gameSpeed;
+            this.x += this.vx;
+        }
+    }
+
+
+    class Game {
+        constructor(characterType) {
+            this.character = new Character(characterType);
+            this.obstacles = [];
+            this.bonuses = [];
+            this.score = 0;
+            this.coins = 0;
+            this.lastCoinScore = 0;
+            this.gameSpeed = GAME_SPEED;
+            this.lastSpawnTime = 0;
+            this.isOver = false;
+
+            // Powerup system
+            this.activePowerups = {
+                speed: { active: false, timer: 0, baseDuration: 7000, color: 'yellow', label: 'Speed' },
+                jump: { active: false, timer: 0, baseDuration: 7000, color: 'lime', label: 'Jump' },
+                double_points: { active: false, timer: 0, baseDuration: 5000, color: 'purple', label: 'x2 Score' }
+            };
+            this.durationUpgradeLevel = 0;
+            this.maxDurationLevel = 5;
+
+            // Trail management (session based)
+            this.unlockedTrails = new Set([0]);
+            this.activeTrailIndex = 0;
+
+            this.loadUpgrades();
+            this.updateTrailUI();
+            this.updateCoinUI();
+            this.updateUpgradeUI();
+        }
+        
+        loadUpgrades() {
+             // In a real game, this would load from a database. For this demo, it's session-only.
+             this.durationUpgradeLevel = 0;
+             this.coins = 0; // Reset coins on new game start for simple demo
+        }
+
+        // --- UI Helpers ---
+
+        updateCoinUI() {
+            coinDisplay.textContent = this.coins;
+        }
+
+        updateUpgradeUI() {
+            const level = this.durationUpgradeLevel;
+            const cost = UPGRADE_COST;
+            const newDuration = level + 1;
+            upgradeLevelDisplay.textContent = `[Duration Lvl ${level}]`;
+            
+            if (level >= this.maxDurationLevel) {
+                upgradeButton.textContent = `MAX DURATION (+${this.maxDurationLevel}s)`;
+                upgradeButton.disabled = true;
+            } else {
+                upgradeButton.textContent = `UPGRADE DURATION (+${newDuration}s) (${cost} 💰)`;
+                upgradeButton.disabled = this.coins < cost;
+            }
+        }
+
+        purchaseDurationUpgrade() {
+            if (this.coins >= UPGRADE_COST && this.durationUpgradeLevel < this.maxDurationLevel) {
+                this.coins -= UPGRADE_COST;
+                this.durationUpgradeLevel += 1;
+                this.updateCoinUI();
+                this.updateUpgradeUI();
+            } else if (this.durationUpgradeLevel >= this.maxDurationLevel) {
+                console.log("Max level reached!");
+            } else {
+                console.log("Not enough coins!");
+            }
+        }
+
+        updateTrailUI() {
+            const currentTrail = TRAIL_DATA[this.activeTrailIndex];
+            trailDisplay.textContent = currentTrail ? currentTrail.name : 'None';
+        }
+
+        checkForTrailUnlock() {
+            let unlocked = false;
+            TRAIL_DATA.forEach((trail, index) => {
+                if (this.coins >= trail.unlock && !this.unlockedTrails.has(index)) {
+                    this.unlockedTrails.add(index);
+                    unlocked = true;
+                    this.activeTrailIndex = index;
+                }
+            });
+
+            if (unlocked) {
+                this.updateTrailUI();
+                trailUnlockMessage.classList.remove('hidden');
+                setTimeout(() => trailUnlockMessage.classList.add('hidden'), 2000);
+            }
+        }
+
+        changeTrail(direction) {
+            const unlockedIndices = Array.from(this.unlockedTrails).sort((a, b) => a - b);
+            if (unlockedIndices.length <= 1) return;
+
+            let currentIndexInList = unlockedIndices.indexOf(this.activeTrailIndex);
+            
+            currentIndexInList += direction;
+
+            if (currentIndexInList < 0) {
+                currentIndexInList = unlockedIndices.length - 1;
+            } else if (currentIndexInList >= unlockedIndices.length) {
+                currentIndexInList = 0;
+            }
+            
+            this.activeTrailIndex = unlockedIndices[currentIndexInList];
+            this.updateTrailUI();
+        }
+
+        spawnItem(timestamp) {
+            const currentInterval = OBSTACLE_SPAWN_INTERVAL * (GAME_SPEED / this.gameSpeed);
+            if (timestamp - this.lastSpawnTime > currentInterval) {
+                // 70% chance to spawn hazard, 30% chance to spawn bonus
+                if (Math.random() < 0.7) {
+                    this.obstacles.push(new Obstacle(this.gameSpeed));
+                } else {
+                    this.bonuses.push(new Bonus(this.gameSpeed));
+                }
+                this.lastSpawnTime = timestamp + Math.random() * 500; 
+            }
+        }
+
+        applyPowerup(type) {
+            const powerup = this.activePowerups[type];
+            let duration = powerup.baseDuration + (this.durationUpgradeLevel * 1000);
+            
+            // Double points is an exception and retains its shorter base duration
+            if (type === 'double_points') {
+                 duration = this.activePowerups.double_points.baseDuration + (this.durationUpgradeLevel * 1000);
+            }
+
+            powerup.active = true;
+            powerup.timer = duration;
+        }
+        
+        updatePowerups(deltaTime) {
+            powerupIndicators.innerHTML = ''; // Clear indicators
+            for (const key in this.activePowerups) {
+                const powerup = this.activePowerups[key];
+
+                if (powerup.active) {
+                    powerup.timer -= deltaTime;
+                    
+                    // Display indicator
+                    const indicator = document.createElement('span');
+                    indicator.className = `powerup-indicator ${key}`;
+                    indicator.textContent = `${powerup.label} (${Math.ceil(powerup.timer / 1000)}s)`;
+                    powerupIndicators.appendChild(indicator);
+
+                    if (powerup.timer <= 0) {
+                        powerup.active = false;
+                        powerup.timer = 0;
+                    }
+                }
+            }
+        }
+
+
+        update(timestamp) {
+            if (this.isOver) return;
+            
+            // Calculate delta time for consistent powerup timers
+            if (!this.lastTimestamp) this.lastTimestamp = timestamp;
+            const deltaTime = timestamp - this.lastTimestamp;
+            this.lastTimestamp = timestamp;
+            
+            this.updatePowerups(deltaTime);
+
+            // Apply speed boost effect
+            const speedMultiplier = this.activePowerups.speed.active ? 1.5 : 1.0;
+            const scoreMultiplier = this.activePowerups.double_points.active ? 2.0 : 1.0;
+
+            // Increase speed and score
+            this.gameSpeed += SPEED_INCREASE_RATE * speedMultiplier;
+            const newScore = this.score + 0.1 * (this.gameSpeed / GAME_SPEED) * scoreMultiplier;
+            this.score = newScore;
+            
+            // Coin Calculation (1 coin per 100 points)
+            const scoreDiff = Math.floor(newScore / 100) - Math.floor(this.lastCoinScore / 100);
+            if (scoreDiff > 0) {
+                this.coins += scoreDiff;
+                this.updateCoinUI();
+                this.updateUpgradeUI(); // Update button state
+                this.checkForTrailUnlock();
+            }
+            this.lastCoinScore = newScore;
+
+
+            this.character.update();
+            this.spawnItem(timestamp);
+
+            this.character.isRidingRamp = false;
+
+            // --- Obstacle Collision ---
+            this.obstacles.forEach((obs, index) => {
+                obs.update(this.gameSpeed * speedMultiplier);
+
+                const char = this.character;
+
+                // Ramp Logic (only applies if not diving)
+                if (obs.obstacleShape === 'ramp' && char.submergeState === 0) {
+                    if (char.x + char.width > obs.x && char.x < obs.x + obs.width) {
+                        const dx = (char.x + char.width) - obs.x;
+                        const rampHeightAtX = (obs.height / obs.width) * dx;
+                        const rampY = canvas.height - GROUND_HEIGHT - rampHeightAtX;
+                        const charBottomY = char.y + char.height;
+
+                        if (charBottomY > rampY - 5 && charBottomY < rampY + 5 && char.vy >= 0) {
+                            char.isRidingRamp = true;
+                            char.isOnGround = true;
+                            char.vy = 0;
+                            char.y = rampY - char.height;
+                        }
+                    }
+                }
+
+                // Standard collision detection
+                if (char.checkCollision(obs)) {
+                    char.handleCollision(obs);
+                    this.obstacles.splice(index, 1);
+                }
+
+                if (obs.x + obs.width < 0) {
+                    this.obstacles.splice(index, 1);
+                }
+            });
+
+            // --- Bonus Collision (Powerups/HealthUps) ---
+            this.bonuses.forEach((bonus, index) => {
+                bonus.update(this.gameSpeed * speedMultiplier);
+                const char = this.character;
+
+                if (char.checkCollision(bonus)) {
+                    if (bonus.isHealth) {
+                        char.health = Math.min(char.maxHealth, char.health + 10); // Small health boost
+                    } else {
+                        this.applyPowerup(bonus.type);
+                    }
+                    this.bonuses.splice(index, 1);
+                }
+
+                if (bonus.x + bonus.width < 0) {
+                    this.bonuses.splice(index, 1);
+                }
+            });
+
+
+            if (this.character.health <= 0) {
+                this.endGame();
+            }
+        }
+
+        draw() {
+            // 1. Clear Canvas
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // 2. Draw Ground and Underground indicator
+            ctx.fillStyle = '#161b22'; 
+            ctx.fillRect(0, canvas.height - GROUND_HEIGHT, canvas.width, GROUND_HEIGHT);
+
+            // Draw Deep Underground (Layer 2)
+            ctx.fillStyle = 'rgba(0, 50, 100, 0.4)';
+            ctx.fillRect(0, canvas.height - GROUND_HEIGHT + 15, canvas.width, GROUND_HEIGHT - 15);
+
+            // Draw Shallow Underground (Layer 1)
+            ctx.fillStyle = 'rgba(0, 50, 100, 0.2)';
+            ctx.fillRect(0, canvas.height - GROUND_HEIGHT, canvas.width, 15);
+            
+
+            // Draw a subtle ground line for contrast
+            ctx.strokeStyle = '#333';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(0, canvas.height - GROUND_HEIGHT);
+            ctx.lineTo(canvas.width, canvas.height - GROUND_HEIGHT);
+            ctx.stroke();
+
+            // Draw a line separating the two underground layers
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(0, canvas.height - GROUND_HEIGHT + 15);
+            ctx.lineTo(canvas.width, canvas.height - GROUND_HEIGHT + 15);
+            ctx.stroke();
+
+
+            // 3. Draw Obstacles and Bonuses
+            this.obstacles.forEach(obs => obs.draw(ctx));
+            this.bonuses.forEach(bonus => bonus.draw(ctx));
+
+            // 4. Draw Character (Last so it appears above obstacles)
+            this.character.draw(ctx);
+            
+            // 5. Draw UI (Score and Health)
+            ctx.fillStyle = 'white';
+            ctx.font = '24px "Orbitron"';
+            ctx.textAlign = 'left';
+            const scoreMultiplier = this.activePowerups.double_points.active ? ' x2' : '';
+            ctx.fillText(`SCORE: ${Math.floor(this.score)}${scoreMultiplier}`, 20, 30);
+
+            // Draw Health Bar
+            const barX = canvas.width - 170;
+            const barY = 15;
+            const barWidth = 150;
+            const barHeight = 20;
+            const healthRatio = this.character.health / this.character.maxHealth;
+
+            ctx.fillStyle = '#444';
+            ctx.fillRect(barX, barY, barWidth, barHeight);
+
+            let healthColor;
+            if (healthRatio > 0.6) {
+                healthColor = '#48bb78'; 
+            } else if (healthRatio > 0.3) {
+                healthColor = '#f6e05e'; 
+            } else {
+                healthColor = '#f56565'; 
+            }
+            ctx.fillStyle = healthColor;
+            ctx.fillRect(barX, barY, barWidth * healthRatio, barHeight);
+
+            ctx.font = '16px "Orbitron"';
+            ctx.fillStyle = 'white';
+            ctx.textAlign = 'center';
+            ctx.fillText(`HP: ${Math.ceil(this.character.health)}`, barX + barWidth / 2, barY + barHeight / 2 + 2);
+        }
+
+        endGame() {
+            this.isOver = true;
+            cancelAnimationFrame(animationFrameId);
+
+            if (duckTimer) {
+                clearTimeout(duckTimer);
+                duckTimer = null;
+            }
+            // Ensure character is reset to surface state when game ends
+            this.character.surface(); 
+
+            controls.classList.add('hidden');
+            gameUI.classList.add('hidden');
+
+            gameCanvasContainer.classList.add('hidden');
+            gameOverScreen.classList.remove('hidden');
+
+            const finalScoreVal = Math.floor(this.score);
+            finalScoreDisplay.textContent = finalScoreVal;
+            const totalCoins = Math.floor(finalScoreVal / 100);
+            coinsEarnedDisplay.textContent = totalCoins;
+
+            let message = `Great run! You played as **${this.character.type === 'fire' ? 'Ignis (Fire)' : 'Aqua (Water)'}**. `;
+            if (finalScoreVal < 50) {
+                message += "You barely scratched the surface! Collect power-ups and use the dive ability strategically.";
+            } else if (finalScoreVal < 150) {
+                message += `Nice distance! Your Power-up duration is Level ${this.durationUpgradeLevel}. Save up those coins!`;
+            } else {
+                message += "Incredible! You're mastering the underground world. Time to unlock those last trails and max out your duration!";
+            }
+            gameOverMessage.innerHTML = message;
+
+            restartButton.removeEventListener('click', initSelection);
+            restartButton.addEventListener('click', initSelection);
+        }
+    }
+
+    // --- Game Loop and Control ---
+
+    function gameLoop(timestamp) {
+        if (game.isOver) return;
+        game.update(timestamp);
+        game.draw();
+        animationFrameId = requestAnimationFrame(gameLoop);
+    }
+
+    function startGame(characterType) {
+        selectionScreen.classList.add('hidden');
+        gameOverScreen.classList.add('hidden');
+        gameCanvasContainer.classList.remove('hidden');
+        gameUI.classList.remove('hidden'); 
+        controls.classList.remove('hidden'); 
+
+        game = new Game(characterType);
+        isGameRunning = true;
+
+        prevTrailButton.onclick = () => game.changeTrail(-1);
+        nextTrailButton.onclick = () => game.changeTrail(1);
+        upgradeButton.onclick = () => game.purchaseDurationUpgrade();
+
+        animationFrameId = requestAnimationFrame(gameLoop);
+    }
+
+    function initSelection() {
+        selectionScreen.classList.remove('hidden');
+        gameOverScreen.classList.add('hidden');
+        gameCanvasContainer.classList.add('hidden');
+        gameUI.classList.add('hidden');
+        controls.classList.add('hidden'); 
+
+        isGameRunning = false;
+        
+        if (game && game.character) {
+            game.character.surface();
+        }
+    }
+
+    // --- Event Handlers ---
+
+    // 1. Character Selection
+    characterSelectButtons.forEach(button => {
+        button.addEventListener('click', (e) => {
+            const type = e.target.dataset.type;
+            startGame(type);
+        });
+    });
+
+    // 2. Keyboard Control (Jump/Duck/Submerge)
+    let isDuckKeyPressed = false;
+    window.addEventListener('keydown', (e) => {
+        if (isGameRunning && game) {
+            if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+                e.preventDefault(); 
+                game.character.jump();
+            } else if ((e.code === 'ArrowDown' || e.code === 'KeyS') && !isDuckKeyPressed) {
+                e.preventDefault();
+                isDuckKeyPressed = true;
+                
+                if (game.character.submergeState === 0) {
+                    // First press, go to Shallow Dive
+                    game.character.shallowDive();
+                }
+
+                // Start timer to go to deep dive
+                if (duckTimer) clearTimeout(duckTimer);
+                duckTimer = setTimeout(() => {
+                    if (isDuckKeyPressed && isGameRunning) {
+                        game.character.deepDive(); // Hold, go to Deep Dive
+                    }
+                }, SUBMERGE_TIME);
+            }
+        }
+    });
+
+    window.addEventListener('keyup', (e) => {
+        if (isGameRunning && game) {
+            if (e.code === 'ArrowDown' || e.code === 'KeyS') {
+                if (duckTimer) clearTimeout(duckTimer);
+                duckTimer = null;
+                
+                game.character.surface(); // Return to surface
+                isDuckKeyPressed = false;
+            }
+        }
+    });
+
+    // 3. Virtual Button Control for Touch (Duck/Dive)
+
+    jumpButton.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        if (isGameRunning && game) game.character.jump();
+    });
+    jumpButton.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        if (isGameRunning && game) game.character.jump();
+    });
+
+    duckButton.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        if (!isGameRunning || !game) return;
+        
+        if (game.character.submergeState === 0) {
+            // First press, go to Shallow Dive
+            game.character.shallowDive();
+        }
+
+        if (duckTimer) clearTimeout(duckTimer);
+        duckTimer = setTimeout(() => {
+            if (isGameRunning) {
+                game.character.deepDive(); // Hold, go to Deep Dive
+            }
+        }, SUBMERGE_TIME);
+    });
+    duckButton.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        if (!isGameRunning || !game) return;
+
+        if (game.character.submergeState === 0) {
+            // First press, go to Shallow Dive
+            game.character.shallowDive();
+        }
+
+        if (duckTimer) clearTimeout(duckTimer);
+        duckTimer = setTimeout(() => {
+            if (isGameRunning) {
+                game.character.deepDive(); // Hold, go to Deep Dive
+            }
+        }, SUBMERGE_TIME);
+    });
+
+    duckButton.addEventListener('mouseup', (e) => {
+        e.preventDefault();
+        if (isGameRunning && game) {
+            if (duckTimer) clearTimeout(duckTimer);
+            duckTimer = null;
+            game.character.surface();
+        }
+    });
+    duckButton.addEventListener('touchend', (e) => {
+        e.preventDefault();
+        if (isGameRunning && game) {
+            if (duckTimer) clearTimeout(duckTimer);
+            duckTimer = null;
+            game.character.surface();
+        }
+    });
+
+    // Initialize the game to the selection screen when the window loads
+    window.onload = function() {
+        const containerWidth = document.querySelector('.game-container').clientWidth;
+        canvas.width = Math.min(800, containerWidth);
+        initSelection();
+    };
+
+</script>
+</body>
+</html>
